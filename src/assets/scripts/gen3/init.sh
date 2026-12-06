@@ -31,10 +31,11 @@ if [ -d /emmc/vacuula ]; then
     # if vacuula is already installed, remove all files and reinitialize
     log "Vacuula already installed, removing existing files"
     echo "[[vacuula-installer-reinstalling]]" > /dev/serusb1
+
     # remove symlinks added
-    rm /etc/hosts
-    rm /etc/copyDumps.sh
-    rm /usr/bin/astro
+    rm -f /etc/hosts || true
+    rm -f /etc/copyDumps.sh || true
+    rm -f /usr/bin/astro || true
 
     rm -r /emmc/vacuula # remove vacuula
     rm -f /tmp/vacuula_lock # remove lock file
