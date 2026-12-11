@@ -14,6 +14,10 @@ UPLOADER=/usr/lib/libNeatoUploader.so.1
 MODDED_UPLOADER=${FOLDER}/libNeatoUploader.so.1
 TMP_UPLOADER=/tmp/libNeatoUploader.so.1
 PORT_PATCH_DIR=/emmc/vacuula/port_patch
+
+DATABASE=/usr/lib/libNeatoDatabase.so.1
+MODDED_DATABASE=${FOLDER}/libNeatoDatabase.so.1
+TMP_DATABASE=/tmp/libNeatoDatabase.so.1
 GEN3_PORT="$(sed -n '2p' /emmc/vacuula/config)"
 
 log () {
@@ -55,6 +59,8 @@ case "${NEATO_VERSION}" in
         MOVW_R2_OFFSET=173600                   # 0x2A620: movw r2,#443 (checkNucleo)
         MOVW_R1_OFFSET=177712                   # 0x2B630: movw r1,#443 (checkNucleo)
         LIB_MOVW_OFFSETS="21984 23016"          # 0x55E0 0x59E8: movw r2,#443 in libNeatoUploader
+        # database fetch sql for disabled nogo lines fix libNeatoDatabase (119960 == 0x1D498)
+        NOGO_SQL_OFFSET=119960
         ;;
     4.6.0-72)
         # Replace nucleo path (446440 == 0x6CFE8)
@@ -68,6 +74,8 @@ case "${NEATO_VERSION}" in
         MOVW_R2_OFFSET=173600
         MOVW_R1_OFFSET=177712
         LIB_MOVW_OFFSETS="21984 23016"
+        # nogo lines fix, same as 4.5.3 (119960 == 0x1D498)
+        NOGO_SQL_OFFSET=119960
         ;;
     *)
         log "Neato version ${NEATO_VERSION} is not supported, exiting"
@@ -112,7 +120,7 @@ patch_at () {
 }
 
 patch_fail () {
-    log "[[vacuula-installer-failed]] gen3 port patch: $1"
+    log "[[vacuula-installer-failed]] patching failed: $1"
     echo "[[vacuula-installer-failed]]" > /dev/serusb1
     exit 1
 }
@@ -155,6 +163,21 @@ patch_port () {
     rm -f /tmp/vacuula_chk
 }
 
+# make robot respect disabled nogo lines
+patch_nogo_enabled () {
+    log "Patching NeatoDatabase so disabled no-go lines are ignored"
+    rm -f ${MODDED_DATABASE}
+
+    echo -n "SELECT*FROM MapBoundaries WHERE MapID='%s'AND Type='%s'AND Enabled LIMIT %d" > /tmp/vacuula_nogo_p
+
+    cp ${DATABASE} ${MODDED_DATABASE}
+    patch_at /tmp/vacuula_nogo_p ${MODDED_DATABASE} ${NOGO_SQL_OFFSET}
+    check_bytes ${MODDED_DATABASE} ${NOGO_SQL_OFFSET} /tmp/vacuula_nogo_p || { rm -f ${MODDED_DATABASE}; patch_fail "disable nogo lines"; }
+
+    log "No-go patch done: $(openssl sha1 ${MODDED_DATABASE})"
+    rm -f /tmp/vacuula_nogo_p /tmp/vacuula_chk
+}
+
 make_mod () {
     log "Making modded astro binary at ${MODDED_ASTRO}"
     log "Copying original astro from ${ASTRO}"
@@ -186,6 +209,9 @@ make_mod () {
     # gen3 port: patch astro_mod (and a copy of libNeatoUploader) when GEN3_PORT is not 443
     patch_port
 
+    # no-go lines: patch db qurey to fetch correctly
+    patch_nogo_enabled
+
     # TODO: verification of all mods!
 
     log "Modded astro binary created successfully"
@@ -198,6 +224,11 @@ start_mod () {
     if [ -f ${MODDED_UPLOADER} ]; then
         cp ${MODDED_UPLOADER} ${TMP_UPLOADER}
         log "Copied port-patched NeatoUploader to ${TMP_UPLOADER}"
+    fi
+    # patch to fix disabled nogo lines
+    if [ -f ${MODDED_DATABASE} ]; then
+        cp ${MODDED_DATABASE} ${TMP_DATABASE}
+        log "Copied no-go-patched NeatoDatabase to ${TMP_DATABASE}"
     fi
     watchdog
     # make shell if file exists
