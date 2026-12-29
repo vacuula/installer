@@ -92,6 +92,7 @@ LANGUAGES: dict[str, LanguageMeta] = {
     "nl": LanguageMeta(flag_svg=FLAGS_DIR / "nl.svg", native_name="Nederlands"),
     "pt": LanguageMeta(flag_svg=FLAGS_DIR / "pt.svg", native_name="Português"),
     "fr": LanguageMeta(flag_svg=FLAGS_DIR / "fr.svg", native_name="Français"),
+    "it": LanguageMeta(flag_svg=FLAGS_DIR / "it.svg", native_name="Italiano"),
 }
 DEFAULT_LANGUAGE = "en" #might be replaced with system locale? I dunno how to fetch safely crossplatform
 
